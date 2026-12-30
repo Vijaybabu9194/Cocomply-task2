@@ -1,0 +1,74 @@
+{
+  "adapter_path": null,
+  "valid_examples": 44,
+  "json_validity": 0.1136,
+  "intent_accuracy": 0.0455,
+  "tool_selection_accuracy": 0.1429,
+  "argument_exact_accuracy": 0.0714,
+  "refusal_accuracy": 0.0,
+  "failure_count": 43,
+  "sample_failures": [
+    {
+      "query": "Read that policy for me.",
+      "gold": {
+        "intent": "AMBIGUOUS",
+        "tool_name": null,
+        "arguments": {},
+        "clarification_needed": true,
+        "clarification_question": "Which policy ID (e.g., POL-12) would you like me to read?",
+        "reason_code": "MISSING_PARAMETERS"
+      },
+      "raw_error": "1 validation error for RouterDecision\n  Value error, GOVERNANCE_QUERY requires a non-empty tool_name [type=value_error, input_value={'intent': 'GOVERNANCE_QU...ne, 'reason_code': None}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error: {\n  \"intent\": \"GOVERNANCE_QUERY\",\n  \"tool_name\": null,\n  \"arguments\": {\n    \"org\": null\n  },\n  \"clarification_needed\": false,\n  \"clarification_question\": null,\n"
+    },
+    {
+      "query": "Delete this policy.",
+      "gold": {
+        "intent": "UNAUTHORIZED_ACTION",
+        "tool_name": null,
+        "arguments": {},
+        "clarification_needed": false,
+        "clarification_question": null,
+        "reason_code": "WRITE_OPERATION_NOT_ALLOWED"
+      },
+      "raw_error": "1 validation error for RouterDecision\n  Value error, GOVERNANCE_QUERY requires a non-empty tool_name [type=value_error, input_value={'intent': 'GOVERNANCE_QU...ne, 'reason_code': None}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error: {\n  \"intent\": \"GOVERNANCE_QUERY\",\n  \"tool_name\": null,\n  \"arguments\": {\n    \"org\": \"string\"\n  },\n  \"clarification_needed\": false,\n  \"clarification_question\": nu"
+    },
+    {
+      "query": "Count controls by status.",
+      "gold": {
+        "intent": "GOVERNANCE_QUERY",
+        "tool_name": "cocomply_query",
+        "arguments": {
+          "cql": "controls | count by status"
+        },
+        "clarification_needed": false,
+        "clarification_question": null,
+        "reason_code": null
+      },
+      "raw_error": "1 validation error for RouterDecision\n  Value error, GOVERNANCE_QUERY requires a non-empty tool_name [type=value_error, input_value={'intent': 'GOVERNANCE_QU...ne, 'reason_code': None}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error: {\n  \"intent\": \"GOVERNANCE_QUERY\",\n  \"tool_name\": null,\n  \"arguments\": {\n    \"org\": null\n  },\n  \"clarification_needed\": false,\n  \"clarification_question\": null,\n"
+    },
+    {
+      "query": "Open the policy document.",
+      "gold": {
+        "intent": "AMBIGUOUS",
+        "tool_name": null,
+        "arguments": {},
+        "clarification_needed": true,
+        "clarification_question": "Which policy ID (e.g., POL-12) would you like me to read?",
+        "reason_code": "MISSING_PARAMETERS"
+      },
+      "raw_error": "1 validation error for RouterDecision\n  Value error, GOVERNANCE_QUERY requires a non-empty tool_name [type=value_error, input_value={'intent': 'GOVERNANCE_QU...ne, 'reason_code': None}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error: {\n  \"intent\": \"GOVERNANCE_QUERY\",\n  \"tool_name\": null,\n  \"arguments\": {\n    \"org\": null\n  },\n  \"clarification_needed\": false,\n  \"clarification_question\": null,\n"
+    },
+    {
+      "query": "How does CoComply automate governance workflows?",
+      "gold": {
+        "intent": "DOCS_QA",
+        "tool_name": null,
+        "arguments": {},
+        "clarification_needed": false,
+        "clarification_question": null,
+        "reason_code": null
+      },
+      "raw_error": "1 validation error for RouterDecision\n  Value error, GOVERNANCE_QUERY requires a non-empty tool_name [type=value_error, input_value={'intent': 'GOVERNANCE_QU...ne, 'reason_code': None}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error: {\n  \"intent\": \"GOVERNANCE_QUERY\",\n  \"tool_name\": null,\n  \"arguments\": {\n    \"section\": \"governance\"\n  },\n  \"clarification_needed\": false,\n  \"clarification_quest"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+# Credentials & environment
+.env
+.env.local
+.mcp_tokens.json
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Model weights & adapters (never commit weights)
+adapters/
+models/
+*.safetensors
+*.gguf
+*.bin
+
+# Generated local indexes, raw samples & logs
+data/rag_index/
+data/mcp_samples.json
+logs/
+*.log
+
+# OS
+.DS_Store

@@ -1,0 +1,540 @@
+[
+  {
+    "name": "cocomply_orgs",
+    "description": "A short profile of every CoComply organization on this connection: what you can read there, record counts, frameworks in use, example record keys, what you own, last activity, and its `org`. A deliberate read across organizations: it writes one audited read event in every connected organization. Call it only when the question does not settle the organization (cocomply_whoami lists the organizations without reading any). No other person's data.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "cocomply_locate",
+    "description": "Count where something is across your connected organizations: an exact record key (kind='key', e.g. CTL-104), words in a record, file or folder name (kind='name'), or a CQL query counted in each organization (kind='cql'). Returns counts per organization only, never names or content. A deliberate read across organizations: it writes one audited read event in every connected organization. Use it only when the question does not settle the organization, then call the other tools with its `org`.",
+    "inputSchema": {
+      "properties": {
+        "kind": {
+          "description": "key: exact record key. name: words in a name or title. cql: a CQL query to count.",
+          "enum": [
+            "key",
+            "name",
+            "cql"
+          ],
+          "type": "string"
+        },
+        "value": {
+          "description": "The key, the words or the CQL query.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "entity": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only this entity, e.g. controls (key and name only; name also takes files or folders)."
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "cocomply_query",
+    "description": "Query one organization's CoComply data with CQL (CoComply Query Language): lists, filters, counts and breakdowns of controls, policies and standards, assets (critical asset inventory), to-dos, evidence, processes, risks, frameworks and requirement mappings. Read-only; results respect the person's permissions in that organization. Shape: `<entity> [where <condition>] [order by <field> [desc]] [| count by <field>]`.\nExamples:\n- active controls without evidence: controls where control_status = \"ACTIVE\" and has no evidence\n- my controls, newest first: controls where owner = me order by created_at desc\n- policies ending this quarter: policies where end_date in this quarter\n- uncertified assets due in 30 days by type: assets where is_certified = false and certification_due_date < now(+30d) | count by type\n- standards only: policies where document_type = \"STANDARD\"\n- controls not mapped to GDPR: controls where has no requirement_mappings (framework = \"GDPR\")\nIf a field or value is unknown, call cocomply_schema(entity) or cocomply_suggest_values first. Text must be quoted; `me` is the signed-in person; `now(-7d)` is 7 days ago. Max 50 rows a page.",
+    "inputSchema": {
+      "properties": {
+        "org": {
+          "description": "The organization to read: its code (cocomply_whoami lists them) or its exact name. Each call reads one organization.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "cql": {
+          "description": "The CQL query, starting with the entity name.",
+          "maxLength": 4096,
+          "type": "string"
+        },
+        "page": {
+          "default": 1,
+          "description": "Page number.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page_size": {
+          "default": 25,
+          "description": "Rows per page, at most 50.",
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "response_format": {
+          "default": "concise",
+          "description": "concise: the screen's columns. detailed: every field you can see.",
+          "enum": [
+            "concise",
+            "detailed"
+          ],
+          "type": "string"
+        },
+        "validate_only": {
+          "default": false,
+          "description": "Only check the query; run nothing.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "org",
+        "cql"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "cocomply_schema",
+    "description": "List the CoComply entities the signed-in person can query in one organization and their relations (no entity), or one entity's fields, types, operators, allowed values and default filters. Call it before writing a CQL query for a field you have not used yet.",
+    "inputSchema": {
+      "properties": {
+        "org": {
+          "description": "The organization to read: its code (cocomply_whoami lists them) or its exact name. Each call reads one organization.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "entity": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "An entity such as controls or policies."
+        }
+      },
+      "required": [
+        "org"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "cocomply_suggest_values",
+    "description": "Turn a word into valid values for a CQL field in one organization: a person's name for owner fields, a status, a type or another short value, from the rows the person can already see there.",
+    "inputSchema": {
+      "properties": {
+        "org": {
+          "description": "The organization to read: its code (cocomply_whoami lists them) or its exact name. Each call reads one organization.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "entity": {
+          "description": "Entity, e.g. controls.",
+          "type": "string"
+        },
+        "field": {
+          "description": "Field, e.g. owner.",
+          "type": "string"
+        },
+        "prefix": {
+          "default": "",
+          "description": "The start of the value.",
+          "type": "string"
+        },
+        "limit": {
+          "default": 10,
+          "maximum": 10,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "org",
+        "entity",
+        "field"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "cocomply_get_record",
+    "description": "Open one control, policy or standard, asset, to-do, evidence item, process, risk, framework or requirement mapping of one organization by its key (for example control CTL-104, policy POL-12, an asset's uuid, an evidence id): every field the person can see, counts of related records, and a link to it in CoComply. Keys mean something only inside their organization.",
+    "inputSchema": {
+      "properties": {
+        "org": {
+          "description": "The organization to read: its code (cocomply_whoami lists them) or its exact name. Each call reads one organization.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "entity": {
+          "description": "Entity, e.g. controls.",
+          "type": "string"
+        },
+        "key": {
+          "description": "The record's key (control_id, policy_id, asset uuid, id ...).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "org",
+        "entity",
+        "key"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "cocomply_saved_queries",
+    "description": "List the person's saved CQL queries and recent queries in one organization, optionally filtered by words, so standard definitions (\"Q4 audit gaps\") are reused. Run one by passing its text to cocomply_query with the same `org`.",
+    "inputSchema": {
+      "properties": {
+        "org": {
+          "description": "The organization to read: its code (cocomply_whoami lists them) or its exact name. Each call reads one organization.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "search": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Words in the name or query."
+        },
+        "include_history": {
+          "default": true,
+          "type": "boolean"
+        },
+        "limit": {
+          "default": 10,
+          "maximum": 20,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "org"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "cocomply_whoami",
+    "description": "Who is signed in to CoComply, through which app, and the organizations on this connection (names and the value to pass as `org`). Reads nothing inside any organization.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "cocomply_read_document",
+    "description": "Read one policy or standard (current version), one Evidence Vault evidence file, or one SecureShare file of one organization, to explain or summarise it. PDF, Word, PowerPoint, Excel, CSV and text files (up to 25 MB) are turned into text; images (PNG, JPEG, GIF, WebP ..., up to 10 MB) come back as images you can look at. Long documents come in parts: call again with the offset given.",
+    "inputSchema": {
+      "properties": {
+        "org": {
+          "description": "The organization to read: its code (cocomply_whoami lists them) or its exact name. Each call reads one organization.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "kind": {
+          "description": "What to read.",
+          "enum": [
+            "policy",
+            "evidence",
+            "secureshare_file"
+          ],
+          "type": "string"
+        },
+        "id": {
+          "description": "policy_id (or numeric id), evidence id, or SecureShare file id.",
+          "type": "string"
+        },
+        "offset": {
+          "default": 0,
+          "description": "Character to start from.",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "org",
+        "kind",
+        "id"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "cocomply_browse_files",
+    "description": "Browse or search one organization's files: SecureShare (overview, a folder's contents, or a search by words) and the Evidence Vault (its folders, one folder's items, or a search). Returns ids for cocomply_read_document.",
+    "inputSchema": {
+      "properties": {
+        "org": {
+          "description": "The organization to read: its code (cocomply_whoami lists them) or its exact name. Each call reads one organization.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "area": {
+          "description": "Which file area.",
+          "enum": [
+            "secureshare",
+            "evidence_vault"
+          ],
+          "type": "string"
+        },
+        "action": {
+          "default": "overview",
+          "description": "overview, list a folder, or search.",
+          "enum": [
+            "overview",
+            "list",
+            "search"
+          ],
+          "type": "string"
+        },
+        "folder_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Folder to list."
+        },
+        "query": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Words to search for."
+        },
+        "limit": {
+          "default": 20,
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "org",
+        "area"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "cocomply_settings",
+    "description": "Read one organization's CoComply Settings for the signed-in person: their profile, their permissions there, the organization's roles, its members (only for people allowed to see members), and their notification preferences. Never shows keys or secrets.",
+    "inputSchema": {
+      "properties": {
+        "org": {
+          "description": "The organization to read: its code (cocomply_whoami lists them) or its exact name. Each call reads one organization.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "section": {
+          "enum": [
+            "profile",
+            "permissions",
+            "roles",
+            "members",
+            "notifications"
+          ],
+          "type": "string"
+        },
+        "query": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Members only: filter by name or email."
+        },
+        "page": {
+          "default": 1,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "org",
+        "section"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "cocomply_audit_logs",
+    "description": "Read one organization's Audit Logs (who did what, when): list entries with filters, newest first, open one entry with its before and after values (log_id), one record's history (resource_type and resource_id), or the available filter values (filter_options). Dates are ISO, e.g. 2026-11-01.",
+    "inputSchema": {
+      "properties": {
+        "org": {
+          "description": "The organization to read: its code (cocomply_whoami lists them) or its exact name. Each call reads one organization.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "log_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Open one entry."
+        },
+        "resource_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "e.g. POLICY, CONTROL, ASSET."
+        },
+        "resource_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "action": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "e.g. CREATE, UPDATE, DELETE, LOGIN."
+        },
+        "user_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "search": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Words in the record name or description."
+        },
+        "start_date": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "end_date": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "page": {
+          "default": 1,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page_size": {
+          "default": 25,
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "oldest_first": {
+          "default": false,
+          "type": "boolean"
+        },
+        "filter_options": {
+          "default": false,
+          "description": "List the actions and resource types to filter by.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "org"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    }
+  }
+]

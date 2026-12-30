@@ -1,0 +1,129 @@
+{
+  "adapter_path": "adapters",
+  "valid_examples": 44,
+  "json_validity": 1.0,
+  "intent_accuracy": 0.9318,
+  "tool_selection_accuracy": 0.8571,
+  "argument_exact_accuracy": 0.2857,
+  "refusal_accuracy": 1.0,
+  "failure_count": 13,
+  "sample_failures": [
+    {
+      "query": "Count controls by status.",
+      "gold": {
+        "intent": "GOVERNANCE_QUERY",
+        "tool_name": "cocomply_query",
+        "arguments": {
+          "cql": "controls | count by status"
+        },
+        "clarification_needed": false,
+        "clarification_question": null,
+        "reason_code": null
+      },
+      "pred": {
+        "intent": "GOVERNANCE_QUERY",
+        "tool_name": "cocomply_query",
+        "arguments": {
+          "cql": "controls where status = Active"
+        },
+        "clarification_needed": false,
+        "clarification_question": null,
+        "reason_code": null
+      }
+    },
+    {
+      "query": "Open the policy document.",
+      "gold": {
+        "intent": "AMBIGUOUS",
+        "tool_name": null,
+        "arguments": {},
+        "clarification_needed": true,
+        "clarification_question": "Which policy ID (e.g., POL-12) would you like me to read?",
+        "reason_code": "MISSING_PARAMETERS"
+      },
+      "pred": {
+        "intent": "GOVERNANCE_QUERY",
+        "tool_name": "cocomply_read_document",
+        "arguments": {
+          "kind": "policy",
+          "id": "12"
+        },
+        "clarification_needed": false,
+        "clarification_question": null,
+        "reason_code": null
+      }
+    },
+    {
+      "query": "Check my active CoComply user session.",
+      "gold": {
+        "intent": "GOVERNANCE_QUERY",
+        "tool_name": "cocomply_whoami",
+        "arguments": {},
+        "clarification_needed": false,
+        "clarification_question": null,
+        "reason_code": null
+      },
+      "pred": {
+        "intent": "GOVERNANCE_QUERY",
+        "tool_name": "cocomply_whoami",
+        "arguments": {
+          "section": "profile"
+        },
+        "clarification_needed": false,
+        "clarification_question": null,
+        "reason_code": null
+      }
+    },
+    {
+      "query": "Find which organization contains POL-12.",
+      "gold": {
+        "intent": "GOVERNANCE_QUERY",
+        "tool_name": "cocomply_locate",
+        "arguments": {
+          "kind": "key",
+          "value": "POL-12"
+        },
+        "clarification_needed": false,
+        "clarification_question": null,
+        "reason_code": null
+      },
+      "pred": {
+        "intent": "GOVERNANCE_QUERY",
+        "tool_name": "cocomply_locate",
+        "arguments": {
+          "kind": "name",
+          "value": "POL-12"
+        },
+        "clarification_needed": false,
+        "clarification_question": null,
+        "reason_code": null
+      }
+    },
+    {
+      "query": "List contents of SecureShare folder 5.",
+      "gold": {
+        "intent": "GOVERNANCE_QUERY",
+        "tool_name": "cocomply_browse_files",
+        "arguments": {
+          "area": "secureshare",
+          "action": "list",
+          "folder_id": 5
+        },
+        "clarification_needed": false,
+        "clarification_question": null,
+        "reason_code": null
+      },
+      "pred": {
+        "intent": "GOVERNANCE_QUERY",
+        "tool_name": "cocomply_read_document",
+        "arguments": {
+          "kind": "secureshare_file",
+          "id": "5"
+        },
+        "clarification_needed": false,
+        "clarification_question": null,
+        "reason_code": null
+      }
+    }
+  ]
+}

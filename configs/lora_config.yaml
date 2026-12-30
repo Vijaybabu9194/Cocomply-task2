@@ -1,0 +1,25 @@
+# MLX-LM LoRA configuration on 4-bit quantized Qwen2.5-1.5B-Instruct (8 GB M1, ~2 full epochs over 339 train examples)
+model: "mlx-community/Qwen2.5-1.5B-Instruct-4bit"
+train: true
+fine_tune_type: lora
+data: "data"
+adapter_path: "adapters"
+
+batch_size: 2
+grad_accumulation_steps: 1
+iters: 340
+val_batches: 15
+learning_rate: 1.0e-4
+num_layers: 12
+steps_per_report: 17
+steps_per_eval: 85
+save_every: 85
+max_seq_length: 1536
+grad_checkpoint: true
+mask_prompt: true
+seed: 42
+
+lora_parameters:
+  rank: 8
+  scale: 16.0
+  dropout: 0.05
