@@ -262,7 +262,7 @@ class GovernanceAssistant:
                 "Include the total match count, pagination if present, and list the key returned records."
             )
             answer_text = self._run_slm(SYNTH_MCP_SYSTEM_PROMPT, synth_input, max_tokens=450, use_adapters=False)
-            if len(answer_text) > 100 and answer_text[-1] not in ".!?\n`":
+            if len(answer_text) > 100 and answer_text[-1] not in ".!?\n`|":
                 last_nl = answer_text.rfind("\n")
                 if last_nl > len(answer_text) // 2:
                     answer_text = answer_text[:last_nl].strip()
