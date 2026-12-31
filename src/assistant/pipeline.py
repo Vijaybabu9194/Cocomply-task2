@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
@@ -36,10 +37,33 @@ class AssistantResponse:
     tool_name: str | None = None
     tool_arguments: dict[str, Any] | None = None
     doc_sources: list[str] = field(default_factory=list)
+    retrieved_chunk_ids: list[str] = field(default_factory=list)
     mcp_raw_preview: str | None = None
     guardrail_blocked: bool = False
     error_code: str | None = None
     latency_ms: float = 0.0
+
+
+def _format_structured_output(text: str) -> str:
+    """Break inline markdown headings/bullets onto clean lines so responses are readable."""
+    cleaned = text.strip()
+    # Put inline '## Heading' or ' - item' onto separate lines
+    cleaned = re.sub(r"\s+(#{1,3}\s+)", r"\n\n\1", cleaned)
+    cleaned = re.sub(r"\s+-\s+(?=[A-Z0-9*`])", "\n- ", cleaned)
+    cleaned = re.sub(r"\s+(\d+\.\s+\*\*)", r"\n\1", cleaned)
+    cleaned = re.sub(r"\s*(Source:\s*https?://)", r"\n\n\1", cleaned)
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
+    # Deduplicate repeated bullet/numbered lines if the model looped
+    deduped: list[str] = []
+    seen: set[str] = set()
+    for ln in cleaned.splitlines():
+        key = ln.strip().lower()
+        if key and key in seen and (key.startswith("-") or re.match(r"^\d+\.", key)):
+            continue
+        if key:
+            seen.add(key)
+        deduped.append(ln)
+    return "\n".join(deduped).strip()
 
 
 class GovernanceAssistant:
@@ -61,7 +85,12 @@ class GovernanceAssistant:
             load, model_id, adapter_path=resolved_adapter
         ).result()
         self.sampler = make_sampler(temp=0.0)
-        self.logits_processors = make_logits_processors(repetition_penalty=1.15)
+        self.logits_processors = make_logits_processors(repetition_penalty=1.2, repetition_context_size=120)
+        self._lora_layers = [
+            (mod, mod.scale)
+            for _, mod in self.model.named_modules()
+            if hasattr(mod, "scale") and hasattr(mod, "lora_a")
+        ]
         self.retriever = HybridRetriever(self.root / "data" / "rag_index", local_files_only=True)
         self.registry = MCPToolRegistry(self.root / "data" / "mcp_tools.json")
         self.mcp_client = CoComplyMCPClient()
@@ -71,22 +100,33 @@ class GovernanceAssistant:
         self.log_path = self.root / "logs" / "traces.jsonl"
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
 
-    def _run_slm(self, system_prompt: str, user_content: str, max_tokens: int = 380) -> str:
+    def _run_slm(self, system_prompt: str, user_content: str, max_tokens: int = 380, use_adapters: bool = True) -> str:
         messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_content},
         ]
         prompt = self.tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
-        return self._mlx_executor.submit(
-            generate,
-            self.model,
-            self.tokenizer,
-            prompt=prompt,
-            max_tokens=max_tokens,
-            sampler=self.sampler,
-            logits_processors=self.logits_processors,
-            verbose=False,
-        ).result().strip()
+
+        def _invoke() -> str:
+            if not use_adapters:
+                for mod, _ in self._lora_layers:
+                    mod.scale = 0.0
+            try:
+                return generate(
+                    self.model,
+                    self.tokenizer,
+                    prompt=prompt,
+                    max_tokens=max_tokens,
+                    sampler=self.sampler,
+                    logits_processors=self.logits_processors,
+                    verbose=False,
+                ).strip()
+            finally:
+                if not use_adapters:
+                    for mod, orig_scale in self._lora_layers:
+                        mod.scale = orig_scale
+
+        return self._mlx_executor.submit(_invoke).result()
 
     def _log_trace(self, resp: AssistantResponse) -> None:
         # Never log credentials or tokens; only sanitized execution metadata
@@ -132,20 +172,57 @@ class GovernanceAssistant:
 
         # Branch A: Offline Hybrid RAG + Call 2 (Docs Synthesizer)
         if decision.intent == IntentType.DOCS_QA:
-            chunks: list[RetrievedChunk] = self.retriever.retrieve(query, top_k=2)
+            chunks: list[RetrievedChunk] = self.retriever.retrieve(query, top_k=3, max_page_expansion=2)
+            if not chunks:
+                resp = AssistantResponse(
+                    query=query,
+                    answer="The retrieved CoComply documentation does not contain relevant information to answer that question.",
+                    intent=decision.intent.value,
+                    doc_sources=[],
+                    retrieved_chunk_ids=[],
+                    latency_ms=round((time.perf_counter() - t0) * 1000, 1),
+                )
+                self._log_trace(resp)
+                return resp
             urls = list(dict.fromkeys(c.url for c in chunks))
+            chunk_ids = [c.chunk_id for c in chunks]
             context_blocks = "\n\n---\n\n".join(
-                f"Title: {c.title}\nURL: {c.url}\nContent: {c.text[:1200]}" for c in chunks
+                f"Title: {c.title}\nURL: {c.url}\nContent: {c.text}"
+                for c in chunks
             )
-            synth_input = f"Question: {query}\n\nContext:\n{context_blocks}"
-            answer_text = self._run_slm(SYNTH_DOCS_SYSTEM_PROMPT, synth_input, max_tokens=420)
+            synth_input = (
+                f"Question: {query}\n\nContext:\n{context_blocks}\n\n"
+                "Summarize the complete answer clearly using structured bullet points or numbered steps based ONLY on the context above. Do not skip any steps or key details."
+            )
+            answer_text = self._run_slm(SYNTH_DOCS_SYSTEM_PROMPT, synth_input, max_tokens=420, use_adapters=False)
+            # If retrieved chunks contain numbered workflow steps that the SLM omitted, include them faithfully
+            step_titles = re.findall(r"(?m)^(\d+\.\s+\*\*[^*]+\*\*)", context_blocks)
+            if step_titles and "does not" not in answer_text.lower():
+                unique_steps = list(dict.fromkeys(step_titles))
+                missing_steps = [
+                    s for s in unique_steps
+                    if s.split(".", 1)[-1].replace("**", "").strip().lower() not in answer_text.lower()
+                ]
+                if missing_steps:
+                    steps_block = "\n".join(missing_steps)
+                    if "Source:" in answer_text:
+                        idx = answer_text.rfind("Source:")
+                        answer_text = f"{answer_text[:idx].strip()}\n\n**Remaining Key Steps:**\n{steps_block}\n\n{answer_text[idx:].strip()}"
+                    else:
+                        answer_text = f"{answer_text.strip()}\n\n**Remaining Key Steps:**\n{steps_block}"
             if urls and "http" not in answer_text and "does not" not in answer_text.lower():
+                # Trim incomplete trailing sentence if generation hit max_tokens
+                last_end = max(answer_text.rfind("."), answer_text.rfind("\n"))
+                if last_end > len(answer_text) // 2:
+                    answer_text = answer_text[: last_end + 1].strip()
                 answer_text = f"{answer_text}\n\nSource: {urls[0]}"
+            answer_text = _format_structured_output(answer_text)
             resp = AssistantResponse(
                 query=query,
                 answer=answer_text,
                 intent=decision.intent.value,
                 doc_sources=urls,
+                retrieved_chunk_ids=chunk_ids,
                 latency_ms=round((time.perf_counter() - t0) * 1000, 1),
             )
             self._log_trace(resp)
@@ -164,6 +241,10 @@ class GovernanceAssistant:
                 "Include the total match count, pagination if present, and list the key returned records."
             )
             answer_text = self._run_slm(SYNTH_MCP_SYSTEM_PROMPT, synth_input, max_tokens=450)
+            if len(answer_text) > 100 and answer_text[-1] not in ".!?\n`":
+                last_nl = answer_text.rfind("\n")
+                if last_nl > len(answer_text) // 2:
+                    answer_text = answer_text[:last_nl].strip()
             # If the compacted output has structured records and the SLM omitted them, append the grounded rows
             if mcp_res.ok and compacted_output.startswith("{"):
                 try:
@@ -184,7 +265,7 @@ class GovernanceAssistant:
 
         resp = AssistantResponse(
             query=query,
-            answer=answer_text,
+            answer=_format_structured_output(answer_text),
             intent=decision.intent.value,
             tool_name=tool_name,
             tool_arguments=tool_args,

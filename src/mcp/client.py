@@ -99,42 +99,49 @@ class CoComplyMCPClient:
 
     async def _call_tool_async(self, tool_name: str, arguments: dict[str, Any]) -> MCPCallResult:
         t0 = time.perf_counter()
-        oauth = self._build_oauth()
-        try:
-            async with httpx2.AsyncClient(auth=oauth, timeout=self.timeout_seconds) as http_client:
-                async with streamable_http_client(self.mcp_url, http_client=http_client) as (read, write):
-                    async with ClientSession(read, write) as session:
-                        await session.initialize()
-                        res = await session.call_tool(tool_name, arguments)
-                        texts = [c.text for c in res.content if getattr(c, "type", None) == "text"]
-                        output = "\n".join(texts).strip()
-                        latency = round((time.perf_counter() - t0) * 1000, 1)
-                        if res.is_error:
+        last_err = ""
+        for attempt in range(2):
+            oauth = self._build_oauth()
+            try:
+                async with httpx2.AsyncClient(auth=oauth, timeout=self.timeout_seconds) as http_client:
+                    async with streamable_http_client(self.mcp_url, http_client=http_client) as (read, write):
+                        async with ClientSession(read, write) as session:
+                            await session.initialize()
+                            res = await session.call_tool(tool_name, arguments)
+                            texts = [c.text for c in res.content if getattr(c, "type", None) == "text"]
+                            output = "\n".join(texts).strip()
+                            latency = round((time.perf_counter() - t0) * 1000, 1)
+                            if res.is_error:
+                                return MCPCallResult(
+                                    ok=False,
+                                    tool_name=tool_name,
+                                    arguments=arguments,
+                                    output_text=output,
+                                    latency_ms=latency,
+                                    error=output or "MCP tool returned an error.",
+                                )
                             return MCPCallResult(
-                                ok=False,
+                                ok=True,
                                 tool_name=tool_name,
                                 arguments=arguments,
                                 output_text=output,
                                 latency_ms=latency,
-                                error=output or "MCP tool returned an error.",
                             )
-                        return MCPCallResult(
-                            ok=True,
-                            tool_name=tool_name,
-                            arguments=arguments,
-                            output_text=output,
-                            latency_ms=latency,
-                        )
-        except Exception as exc:
-            latency = round((time.perf_counter() - t0) * 1000, 1)
-            return MCPCallResult(
-                ok=False,
-                tool_name=tool_name,
-                arguments=arguments,
-                output_text=f"Error: {exc}",
-                latency_ms=latency,
-                error=str(exc),
-            )
+            except BaseException as exc:
+                inner = exc.exceptions[0] if isinstance(exc, BaseExceptionGroup) and exc.exceptions else exc
+                last_err = f"{type(inner).__name__}: {inner}"
+                if attempt == 0:
+                    await asyncio.sleep(0.5)
+                    continue
+        latency = round((time.perf_counter() - t0) * 1000, 1)
+        return MCPCallResult(
+            ok=False,
+            tool_name=tool_name,
+            arguments=arguments,
+            output_text=f"Error: {last_err}",
+            latency_ms=latency,
+            error=last_err,
+        )
 
     def call_tool(self, tool_name: str, arguments: dict[str, Any]) -> MCPCallResult:
         """Synchronous wrapper to execute an MCP tool call."""

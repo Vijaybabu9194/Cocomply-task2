@@ -1,0 +1,134 @@
+{
+  "k": 3,
+  "num_queries": 10,
+  "top1_url_accuracy": 0.9,
+  "recall_at_k": 0.9,
+  "precision_at_k": 0.8,
+  "details": [
+    {
+      "query": "What is asset certification?",
+      "expected": "https://docs.cocomply.ai/asset-certification/overview",
+      "retrieved": [
+        "https://docs.cocomply.ai/asset-certification/overview",
+        "https://docs.cocomply.ai/asset-certification/overview",
+        "https://docs.cocomply.ai/asset-certification/overview",
+        "https://docs.cocomply.ai/asset-certification/overview",
+        "https://docs.cocomply.ai/asset-certification/certification-lifecycle"
+      ],
+      "top1": true,
+      "recall_at_k": true
+    },
+    {
+      "query": "How do I assign an asset owner?",
+      "expected": "https://docs.cocomply.ai/asset-certification/certification-lifecycle",
+      "retrieved": [
+        "https://docs.cocomply.ai/asset-certification/certification-lifecycle",
+        "https://docs.cocomply.ai/asset-certification/certification-lifecycle",
+        "https://docs.cocomply.ai/asset-certification/certification-lifecycle",
+        "https://docs.cocomply.ai/roles/data-owner",
+        "https://docs.cocomply.ai/asset-certification/overview"
+      ],
+      "top1": true,
+      "recall_at_k": true
+    },
+    {
+      "query": "How do I view audit logs?",
+      "expected": "https://docs.cocomply.ai/audit-logs/overview",
+      "retrieved": [
+        "https://docs.cocomply.ai/audit-logs/overview",
+        "https://docs.cocomply.ai/roles/internal-audit",
+        "https://docs.cocomply.ai/roles/internal-audit",
+        "https://docs.cocomply.ai/regulatory-intelligence/overview",
+        "https://docs.cocomply.ai/regulatory-intelligence/overview"
+      ],
+      "top1": true,
+      "recall_at_k": true
+    },
+    {
+      "query": "How do I manage organization settings?",
+      "expected": "https://docs.cocomply.ai/roles/administrator",
+      "retrieved": [
+        "https://docs.cocomply.ai/roles/administrator",
+        "https://docs.cocomply.ai/roles/administrator",
+        "https://docs.cocomply.ai/policies-and-standards/import-policy",
+        "https://docs.cocomply.ai/policies-and-standards/import-policy",
+        "https://docs.cocomply.ai/policies-and-standards/import-policy"
+      ],
+      "top1": true,
+      "recall_at_k": true
+    },
+    {
+      "query": "What is SecureShare?",
+      "expected": "https://docs.cocomply.ai/secureshare/overview",
+      "retrieved": [
+        "https://docs.cocomply.ai/secureshare/overview",
+        "https://docs.cocomply.ai/secureshare/overview",
+        "https://docs.cocomply.ai/secureshare/overview"
+      ],
+      "top1": true,
+      "recall_at_k": true
+    },
+    {
+      "query": "What is the Evidence Vault?",
+      "expected": "https://docs.cocomply.ai/evidence-vault/overview",
+      "retrieved": [
+        "https://docs.cocomply.ai/evidence-vault/overview",
+        "https://docs.cocomply.ai/evidence-vault/overview",
+        "https://docs.cocomply.ai/secureshare/overview",
+        "https://docs.cocomply.ai/secureshare/overview"
+      ],
+      "top1": true,
+      "recall_at_k": true
+    },
+    {
+      "query": "How do I prepare for an OCC examination?",
+      "expected": "https://docs.cocomply.ai/workflows/prepare-occ-examination",
+      "retrieved": [
+        "https://docs.cocomply.ai/workflows/prepare-occ-examination",
+        "https://docs.cocomply.ai/workflows/prepare-occ-examination",
+        "https://docs.cocomply.ai/workflows/prepare-occ-examination",
+        "https://docs.cocomply.ai/workflows/prepare-occ-examination"
+      ],
+      "top1": true,
+      "recall_at_k": true
+    },
+    {
+      "query": "Does CoComply support SSO or MFA?",
+      "expected": "https://docs.cocomply.ai/faqs/authentication-methods",
+      "retrieved": [
+        "https://docs.cocomply.ai/roles/administrator",
+        "https://docs.cocomply.ai/roles/administrator",
+        "https://docs.cocomply.ai/roles/administrator",
+        "https://docs.cocomply.ai/faqs",
+        "https://docs.cocomply.ai/faqs/implementation-time"
+      ],
+      "top1": false,
+      "recall_at_k": false
+    },
+    {
+      "query": "How do I respond to audit findings?",
+      "expected": "https://docs.cocomply.ai/workflows/respond-audit-findings",
+      "retrieved": [
+        "https://docs.cocomply.ai/workflows/respond-audit-findings",
+        "https://docs.cocomply.ai/workflows/respond-audit-findings",
+        "https://docs.cocomply.ai/workflows/respond-audit-findings",
+        "https://docs.cocomply.ai/workflows/respond-audit-findings"
+      ],
+      "top1": true,
+      "recall_at_k": true
+    },
+    {
+      "query": "What is the Control Library?",
+      "expected": "https://docs.cocomply.ai/control-library/overview",
+      "retrieved": [
+        "https://docs.cocomply.ai/control-library/overview",
+        "https://docs.cocomply.ai/process-library/overview",
+        "https://docs.cocomply.ai/governance-and-intelligence/overview",
+        "https://docs.cocomply.ai/governance-and-intelligence/overview",
+        "https://docs.cocomply.ai/governance-and-intelligence/overview"
+      ],
+      "top1": true,
+      "recall_at_k": true
+    }
+  ]
+}
