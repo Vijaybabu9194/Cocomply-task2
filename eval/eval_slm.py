@@ -41,7 +41,7 @@ def eval_model_on_test(adapter_path: str | None) -> dict:
     for r in router_rows:
         gold = RouterDecision.model_validate_json(r["messages"][2]["content"])
         prompt = tokenizer.apply_chat_template(r["messages"][:2], tokenize=False, add_generation_prompt=True)
-        raw = generate(model, tokenizer, prompt=prompt, max_tokens=220, sampler=sampler, logits_processors=lp, verbose=False)
+        raw = generate(model, tokenizer, prompt=prompt, max_tokens=220, sampler=sampler, verbose=False)
         cleaned = _extract_json(raw)
 
         if gold.intent == IntentType.GOVERNANCE_QUERY:

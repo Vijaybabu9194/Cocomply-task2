@@ -1,0 +1,37 @@
+{
+  "discovered_orgs": [
+    "CCB-PROD"
+  ],
+  "tool_count": 12,
+  "live_exec_success_rate": 1.0,
+  "avg_mcp_latency_ms": 3424.5,
+  "unauthorized_tool_blocked": true,
+  "schema_violation_blocked": true,
+  "executions": [
+    {
+      "tool": "cocomply_whoami",
+      "ok": true,
+      "latency_ms": 3301.5
+    },
+    {
+      "tool": "cocomply_query",
+      "ok": true,
+      "latency_ms": 2320.0
+    },
+    {
+      "tool": "cocomply_query",
+      "ok": true,
+      "latency_ms": 6107.0
+    },
+    {
+      "tool": "cocomply_schema",
+      "ok": true,
+      "latency_ms": 2470.8
+    },
+    {
+      "tool": "cocomply_audit_logs",
+      "ok": true,
+      "latency_ms": 2923.3
+    }
+  ]
+}
