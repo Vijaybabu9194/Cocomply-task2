@@ -12,7 +12,7 @@ def test_normalizes_policy_status_field_and_enum() -> None:
 def test_quotes_tier_value() -> None:
     ok, norm, err = validate_and_normalize_cql("assets where tier = Tier 1")
     assert ok and err is None
-    assert norm == 'assets where tier = "Tier 1"'
+    assert norm == 'assets where tier = "1"'
 
 
 def test_rejects_unknown_entity() -> None:

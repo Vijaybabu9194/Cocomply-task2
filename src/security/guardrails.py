@@ -146,6 +146,13 @@ class GuardrailEngine:
                 error_code="SCHEMA_VALIDATION_FAILED",
             )
 
+        # Strip hallucinated 'entity' on cocomply_schema when the user asked about all entities
+        if tool_name == "cocomply_schema" and args.get("entity") and user_query:
+            ent = str(args["entity"]).lower()
+            stem = ent.rstrip("s")
+            if ent not in user_query.lower() and stem not in user_query.lower():
+                args.pop("entity", None)
+
         # Rewrite non-UUID asset key lookups on cocomply_get_record to cocomply_query by asset_key
         if (
             tool_name == "cocomply_get_record"

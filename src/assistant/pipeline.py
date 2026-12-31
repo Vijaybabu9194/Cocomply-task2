@@ -253,36 +253,42 @@ class GovernanceAssistant:
                     tool_args["cql"] = re.sub(rf"\b{re.escape(bad_field)}\b", suggested, tool_args["cql"])
                     mcp_res = self.mcp_client.call_tool(tool_name, tool_args)
 
-        compacted_output = compact_mcp_response(mcp_res.output_text, max_rows=10)
-        if mcp_res.ok and compacted_output.startswith("Query succeeded"):
-            answer_text = compacted_output.replace("Query succeeded", "No matching records were found", 1)
-        else:
-            synth_input = (
-                f"Question: {query}\n\nMCP Tool: {tool_name}\nOutput:\n{compacted_output}\n\n"
-                "Include the total match count, pagination if present, and list the key returned records."
+        if not mcp_res.ok:
+            answer_text = (
+                f"The live MCP query (`{tool_name}`) returned an error and no records could be retrieved:\n\n"
+                f"{(mcp_res.output_text or mcp_res.error or 'Unknown MCP error').strip()}"
             )
-            answer_text = self._run_slm(SYNTH_MCP_SYSTEM_PROMPT, synth_input, max_tokens=450, use_adapters=False)
-            if len(answer_text) > 100 and answer_text[-1] not in ".!?\n`|":
-                last_nl = answer_text.rfind("\n")
-                if last_nl > len(answer_text) // 2:
-                    answer_text = answer_text[:last_nl].strip()
-            # If the compacted output has structured records and the SLM omitted them, append the grounded rows
-            if mcp_res.ok and compacted_output.startswith("{"):
-                try:
-                    meta = json.loads(compacted_output)
-                    recs = meta.get("records") or []
-                    if recs and not any(
-                        str(recs[0].get(k, "")) in answer_text
-                        for k in ("asset_key", "policy_id", "control_id", "todo_id", "name", "description")
-                        if recs[0].get(k)
-                    ):
-                        lines = [f"\n\nReturned sample ({len(recs)} of {meta.get('total_matches', len(recs))} matches):"]
-                        for idx, rec in enumerate(recs[:5], 1):
-                            summary_kv = ", ".join(f"{k}: {v}" for k, v in rec.items() if v not in ("", None))
-                            lines.append(f"{idx}. {summary_kv}")
-                        answer_text = answer_text + "\n".join(lines)
-                except Exception:
-                    pass
+        else:
+            compacted_output = compact_mcp_response(mcp_res.output_text, max_rows=10)
+            if compacted_output.startswith("Query succeeded"):
+                answer_text = compacted_output.replace("Query succeeded", "No matching records were found", 1)
+            else:
+                synth_input = (
+                    f"Question: {query}\n\nMCP Tool: {tool_name}\nOutput:\n{compacted_output}\n\n"
+                    "Include the total match count, pagination if present, and list the key returned records."
+                )
+                answer_text = self._run_slm(SYNTH_MCP_SYSTEM_PROMPT, synth_input, max_tokens=450, use_adapters=False)
+                if len(answer_text) > 100 and answer_text[-1] not in ".!?\n`|":
+                    last_nl = answer_text.rfind("\n")
+                    if last_nl > len(answer_text) // 2:
+                        answer_text = answer_text[:last_nl].strip()
+                # If the compacted output has structured records and the SLM omitted them (and didn't render a table), append grounded rows
+                if compacted_output.startswith("{") and "| " not in answer_text:
+                    try:
+                        meta = json.loads(compacted_output)
+                        recs = meta.get("records") or []
+                        if recs and not any(
+                            str(recs[0].get(k, "")) in answer_text
+                            for k in ("asset_key", "policy_id", "control_id", "todo_id", "name", "description", "field", "entity")
+                            if recs[0].get(k)
+                        ):
+                            lines = [f"\n\nReturned sample ({len(recs)} of {meta.get('total_matches', len(recs))} matches):"]
+                            for idx, rec in enumerate(recs[:5], 1):
+                                summary_kv = ", ".join(f"{k}: {v}" for k, v in rec.items() if v not in ("", None))
+                                lines.append(f"{idx}. {summary_kv}")
+                            answer_text = answer_text + "\n".join(lines)
+                    except Exception:
+                        pass
 
         resp = AssistantResponse(
             query=query,
