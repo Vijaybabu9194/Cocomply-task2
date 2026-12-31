@@ -17,7 +17,7 @@ from mlx_lm.sample_utils import make_logits_processors, make_sampler
 from src.assistant.compactor import compact_mcp_response, redact_sensitive_text
 from src.assistant.prompts import (
     ROUTER_SYSTEM_PROMPT,
-    SYNTH_DOCS_SYSTEM_PROMPT,
+    SYNTH_DOCS_BASE_PROMPT,
     SYNTH_MCP_SYSTEM_PROMPT,
 )
 from src.mcp.client import CoComplyMCPClient
@@ -192,12 +192,13 @@ class GovernanceAssistant:
             )
             synth_input = (
                 f"Question: {query}\n\nContext:\n{context_blocks}\n\n"
-                "Summarize the complete answer clearly using structured bullet points or numbered steps based ONLY on the context above. Do not skip any steps or key details."
+                "Answer clearly based ONLY on the context above."
             )
-            answer_text = self._run_slm(SYNTH_DOCS_SYSTEM_PROMPT, synth_input, max_tokens=420, use_adapters=False)
-            # If retrieved chunks contain numbered workflow steps that the SLM omitted, include them faithfully
+            answer_text = self._run_slm(SYNTH_DOCS_BASE_PROMPT, synth_input, max_tokens=420, use_adapters=False)
+            # Only append step titles if the SLM failed to produce a multi-step numbered list
             step_titles = re.findall(r"(?m)^(\d+\.\s+\*\*[^*]+\*\*)", context_blocks)
-            if step_titles and "does not" not in answer_text.lower():
+            has_numbered_list = ("1." in answer_text and "2." in answer_text)
+            if step_titles and not has_numbered_list and "does not" not in answer_text.lower():
                 unique_steps = list(dict.fromkeys(step_titles))
                 missing_steps = [
                     s for s in unique_steps
