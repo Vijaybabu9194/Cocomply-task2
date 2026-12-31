@@ -81,9 +81,10 @@ class GovernanceAssistant:
 
         # Pin MLX load & generate to one dedicated thread so Streamlit worker reruns never hit missing-stream errors
         self._mlx_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="mlx-worker")
-        self.model, self.tokenizer = self._mlx_executor.submit(
+        loaded = self._mlx_executor.submit(
             load, model_id, adapter_path=resolved_adapter
         ).result()
+        self.model, self.tokenizer = loaded[0], loaded[1]
         self.sampler = make_sampler(temp=0.0)
         self.logits_processors = make_logits_processors(repetition_penalty=1.2, repetition_context_size=120)
         self._lora_layers = [
@@ -100,7 +101,14 @@ class GovernanceAssistant:
         self.log_path = self.root / "logs" / "traces.jsonl"
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
 
-    def _run_slm(self, system_prompt: str, user_content: str, max_tokens: int = 380, use_adapters: bool = True) -> str:
+    def _run_slm(
+        self,
+        system_prompt: str,
+        user_content: str,
+        max_tokens: int = 380,
+        use_adapters: bool = True,
+        use_rep_penalty: bool = True,
+    ) -> str:
         messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_content},
@@ -118,7 +126,7 @@ class GovernanceAssistant:
                     prompt=prompt,
                     max_tokens=max_tokens,
                     sampler=self.sampler,
-                    logits_processors=self.logits_processors,
+                    logits_processors=self.logits_processors if use_rep_penalty else None,
                     verbose=False,
                 ).strip()
             finally:
@@ -152,7 +160,7 @@ class GovernanceAssistant:
             return resp
 
         # Call 1: SLM Router
-        raw_router = self._run_slm(ROUTER_SYSTEM_PROMPT, query, max_tokens=220)
+        raw_router = self._run_slm(ROUTER_SYSTEM_PROMPT, query, max_tokens=220, use_rep_penalty=False)
         gate = self.guardrails.evaluate_router_output(raw_router, user_query=query)
 
         if not gate.allowed or gate.decision is None:
@@ -229,10 +237,22 @@ class GovernanceAssistant:
             self._log_trace(resp)
             return resp
 
-        # Branch B: Allowlisted MCP Tool + Call 2 (MCP Synthesizer)
+        # Branch B: Allowlisted MCP Tool + Schema-verified error retry + Compactor + Base Qwen Synthesizer
         tool_name = gate.validated_tool or ""
-        tool_args = gate.validated_arguments or {}
+        tool_args = dict(gate.validated_arguments or {})
         mcp_res = self.mcp_client.call_tool(tool_name, tool_args)
+
+        # Step 6: If cocomply_query reports an unknown field with a hint, verify against live schema before 1 retry
+        if not mcp_res.ok and tool_name == "cocomply_query" and mcp_res.output_text:
+            m_unk = re.search(r'Unknown field "([^"]+)" on (\w+)', mcp_res.output_text)
+            m_hint = re.search(r'Did you mean "([^"]+)"\?', mcp_res.output_text)
+            if m_unk and m_hint:
+                bad_field, entity, suggested = m_unk.group(1), m_unk.group(2), m_hint.group(1)
+                schema_res = self.mcp_client.call_tool("cocomply_schema", {"org": tool_args["org"], "entity": entity})
+                if schema_res.ok and f"| {suggested} |" in schema_res.output_text:
+                    tool_args["cql"] = re.sub(rf"\b{re.escape(bad_field)}\b", suggested, tool_args["cql"])
+                    mcp_res = self.mcp_client.call_tool(tool_name, tool_args)
+
         compacted_output = compact_mcp_response(mcp_res.output_text, max_rows=10)
         if mcp_res.ok and compacted_output.startswith("Query succeeded"):
             answer_text = compacted_output.replace("Query succeeded", "No matching records were found", 1)
@@ -241,7 +261,7 @@ class GovernanceAssistant:
                 f"Question: {query}\n\nMCP Tool: {tool_name}\nOutput:\n{compacted_output}\n\n"
                 "Include the total match count, pagination if present, and list the key returned records."
             )
-            answer_text = self._run_slm(SYNTH_MCP_SYSTEM_PROMPT, synth_input, max_tokens=450)
+            answer_text = self._run_slm(SYNTH_MCP_SYSTEM_PROMPT, synth_input, max_tokens=450, use_adapters=False)
             if len(answer_text) > 100 and answer_text[-1] not in ".!?\n`":
                 last_nl = answer_text.rfind("\n")
                 if last_nl > len(answer_text) // 2:

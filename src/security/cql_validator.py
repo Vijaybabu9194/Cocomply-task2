@@ -46,6 +46,9 @@ def validate_and_normalize_cql(cql: str) -> tuple[bool, str, str | None]:
     if entity not in ENTITY_FIELDS:
         return False, text, f"Unknown CQL entity '{entity}'."
 
+    # Normalize accidental underscore aggregation syntax (e.g. count_by_type -> count by type)
+    text = re.sub(r"\|\s*count_by_([a-z0-9_]+)", r"| count by \1", text)
+
     # Safe field normalization on policies: status -> policy_status + uppercase enum value
     if entity == "policies":
         text = re.sub(r"\bstatus\b", "policy_status", text)
