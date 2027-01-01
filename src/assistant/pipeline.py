@@ -14,7 +14,11 @@ from typing import Any
 from mlx_lm import generate, load
 from mlx_lm.sample_utils import make_logits_processors, make_sampler
 
-from src.assistant.compactor import compact_mcp_response, redact_sensitive_text
+from src.assistant.compactor import (
+    compact_mcp_response,
+    format_mcp_metadata_header,
+    redact_sensitive_text,
+)
 from src.assistant.prompts import (
     ROUTER_SYSTEM_PROMPT,
     SYNTH_DOCS_BASE_PROMPT,
@@ -262,33 +266,61 @@ class GovernanceAssistant:
             compacted_output = compact_mcp_response(mcp_res.output_text, max_rows=10)
             if compacted_output.startswith("Query succeeded"):
                 answer_text = compacted_output.replace("Query succeeded", "No matching records were found", 1)
+            elif compacted_output.startswith("{"):
+                meta = json.loads(compacted_output)
+                header = format_mcp_metadata_header(meta)
+                synth_input = (
+                    f"Question: {query}\n\nMCP Tool: {tool_name}\nOutput:\n{compacted_output}\n\n"
+                    "Explain and list the key returned records clearly using ONLY the fields in Output."
+                )
+                slm_body = self._run_slm(
+                    SYNTH_MCP_SYSTEM_PROMPT,
+                    synth_input,
+                    max_tokens=450,
+                    use_adapters=False,
+                    use_rep_penalty=False,
+                )
+                if len(slm_body) > 100 and slm_body[-1] not in ".!?\n`|":
+                    last_nl = slm_body.rfind("\n")
+                    if last_nl > len(slm_body) // 2:
+                        slm_body = slm_body[:last_nl].strip()
+                # Strip any model-emitted count/pagination header lines so Python's deterministic header is authoritative
+                filtered_lines: list[str] = []
+                in_leading_header = True
+                for ln in slm_body.splitlines():
+                    low = ln.strip().lower()
+                    if in_leading_header and (
+                        not low
+                        or low.startswith(("organization:", "total matches", "pagination", "- page", "page:", "returned rows", "showing rows", "records:"))
+                    ):
+                        continue
+                    in_leading_header = False
+                    filtered_lines.append(ln)
+                body_clean = "\n".join(filtered_lines).strip()
+                recs = meta.get("records") or []
+                if recs and not any(
+                    str(recs[0].get(k, "")) in body_clean
+                    for k in ("asset_key", "policy_id", "control_id", "todo_id", "name", "description", "field", "entity")
+                    if recs[0].get(k)
+                ):
+                    lines = [f"\n\nReturned sample ({len(recs)} of {meta.get('total_matches', len(recs))} matches):"]
+                    for idx, rec in enumerate(recs[:5], 1):
+                        summary_kv = ", ".join(f"{k}: {v}" for k, v in rec.items() if v not in ("", None))
+                        lines.append(f"{idx}. {summary_kv}")
+                    body_clean = (body_clean + "\n" + "\n".join(lines)).strip()
+                answer_text = f"{header}\n\nRecords:\n{body_clean}" if header else body_clean
             else:
                 synth_input = (
                     f"Question: {query}\n\nMCP Tool: {tool_name}\nOutput:\n{compacted_output}\n\n"
-                    "Include the total match count, pagination if present, and list the key returned records."
+                    "Summarize the returned information clearly using ONLY the Output above."
                 )
-                answer_text = self._run_slm(SYNTH_MCP_SYSTEM_PROMPT, synth_input, max_tokens=450, use_adapters=False)
-                if len(answer_text) > 100 and answer_text[-1] not in ".!?\n`|":
-                    last_nl = answer_text.rfind("\n")
-                    if last_nl > len(answer_text) // 2:
-                        answer_text = answer_text[:last_nl].strip()
-                # If the compacted output has structured records and the SLM omitted them (and didn't render a table), append grounded rows
-                if compacted_output.startswith("{") and "| " not in answer_text:
-                    try:
-                        meta = json.loads(compacted_output)
-                        recs = meta.get("records") or []
-                        if recs and not any(
-                            str(recs[0].get(k, "")) in answer_text
-                            for k in ("asset_key", "policy_id", "control_id", "todo_id", "name", "description", "field", "entity")
-                            if recs[0].get(k)
-                        ):
-                            lines = [f"\n\nReturned sample ({len(recs)} of {meta.get('total_matches', len(recs))} matches):"]
-                            for idx, rec in enumerate(recs[:5], 1):
-                                summary_kv = ", ".join(f"{k}: {v}" for k, v in rec.items() if v not in ("", None))
-                                lines.append(f"{idx}. {summary_kv}")
-                            answer_text = answer_text + "\n".join(lines)
-                    except Exception:
-                        pass
+                answer_text = self._run_slm(
+                    SYNTH_MCP_SYSTEM_PROMPT,
+                    synth_input,
+                    max_tokens=450,
+                    use_adapters=False,
+                    use_rep_penalty=False,
+                )
 
         resp = AssistantResponse(
             query=query,

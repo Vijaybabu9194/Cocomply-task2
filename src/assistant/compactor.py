@@ -65,13 +65,13 @@ def compact_mcp_response(raw_text: str, max_rows: int = 10) -> str:
     if org_line:
         meta["organization"] = org_line.replace("Organization:", "").strip()
     if header_line:
-        m_matches = re.search(r"(\d+)\s+matches", header_line)
-        m_page = re.search(r"page\s+(\d+)\s+of\s+(\d+)", header_line)
+        m_matches = re.search(r"([\d,]+)\s+matches", header_line)
+        m_page = re.search(r"page\s+([\d,]+)\s+of\s+([\d,]+)", header_line)
         if m_matches:
-            meta["total_matches"] = int(m_matches.group(1))
+            meta["total_matches"] = int(m_matches.group(1).replace(",", ""))
         if m_page:
-            meta["page"] = int(m_page.group(1))
-            meta["total_pages"] = int(m_page.group(2))
+            meta["page"] = int(m_page.group(1).replace(",", ""))
+            meta["total_pages"] = int(m_page.group(2).replace(",", ""))
 
     returned_rows = len(records)
     compacted = returned_rows > max_rows or len(keep_indices) < len(cols)
@@ -85,3 +85,19 @@ def compact_mcp_response(raw_text: str, max_rows: int = 10) -> str:
         )
     meta["records"] = records[:max_rows]
     return json.dumps(meta, ensure_ascii=False, indent=2)
+
+
+def format_mcp_metadata_header(meta: dict[str, Any]) -> str:
+    """Build deterministic counts & pagination header from validated compacted metadata."""
+    lines: list[str] = []
+    if meta.get("organization"):
+        lines.append(f"Organization: {meta['organization']}")
+    if "total_matches" in meta and meta["total_matches"] is not None:
+        lines.append(f"Total matches: {int(meta['total_matches']):,}")
+    if "page" in meta and "total_pages" in meta:
+        lines.append(f"Page: {int(meta['page']):,} of {int(meta['total_pages']):,}")
+    if "returned_rows_on_page" in meta:
+        lines.append(f"Returned rows on page: {int(meta['returned_rows_on_page']):,}")
+    if "showing_rows_in_context" in meta:
+        lines.append(f"Showing rows in context: {int(meta['showing_rows_in_context']):,}")
+    return "\n".join(lines)
